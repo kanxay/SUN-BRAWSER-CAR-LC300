@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SunBrowser" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#F59E0B</item>
+        <item name="colorOnPrimary">#07090F</item>
+        <item name="android:windowBackground">#07090F</item>
+        <item name="android:statusBarColor">#07090F</item>
+        <item name="android:navigationBarColor">#0A0E17</item>
+    </style>
+</resources>

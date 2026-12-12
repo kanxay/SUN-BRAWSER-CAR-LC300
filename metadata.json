@@ -1,0 +1,6 @@
+{
+  "name": "Sun Browser",
+  "description": "Sun Browser UI simulator for Android smartphones and Android Auto Developer Mode with Quick Options, Favorites, Ad-Blocker, and 3-Tier Quota Saver.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

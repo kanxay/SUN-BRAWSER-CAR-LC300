@@ -1,0 +1,1179 @@
+import JSZip from 'jszip';
+import { FavoriteItem, SunBrowserSettings } from '../types/browser';
+
+export interface GeneratedProjectFile {
+  path: string;
+  language: 'kotlin' | 'xml' | 'yaml' | 'gradle' | 'markdown' | 'properties';
+  summary: string;
+  content: string;
+}
+
+export interface AndroidProjectOptions {
+  appName: string;
+  packageName: string;
+  favorites: FavoriteItem[];
+  settings: SunBrowserSettings;
+}
+
+function sanitizePackageName(pkg: string): string {
+  const cleaned = pkg
+    .toLowerCase()
+    .replace(/[^a-z0-9.]/g, '')
+    .replace(/\.+/g, '.')
+    .replace(/^\.|\.$/g, '');
+  return cleaned.includes('.') ? cleaned : 'com.sunbrowser.app';
+}
+
+function escapeKotlinString(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$');
+}
+
+export function generateAndroidProjectFiles(
+  options: AndroidProjectOptions
+): GeneratedProjectFile[] {
+  const appName = options.appName.trim() || 'Sun Browser';
+  const packageName = sanitizePackageName(options.packageName || 'com.sunbrowser.app');
+  const packagePath = packageName.replace(/\./g, '/');
+
+  const favoritesListKotlin = options.favorites
+    .map(
+      (f) =>
+        `        FavoriteSite("${escapeKotlinString(f.title)}", "${escapeKotlinString(
+          f.subtitle
+        )}", "${escapeKotlinString(f.url)}", "${escapeKotlinString(
+          f.monogram
+        )}", "${escapeKotlinString(f.accentHex)}", ${f.pinnedToCar})`
+    )
+    .join(',\n');
+
+  const quotaTierKotlin =
+    options.settings.quotaTier === 'ultra_text'
+      ? 'QuotaTier.ULTRA_TEXT'
+      : options.settings.quotaTier === 'balanced'
+      ? 'QuotaTier.BALANCED'
+      : 'QuotaTier.NORMAL';
+
+  const files: GeneratedProjectFile[] = [
+    {
+      path: '.github/workflows/build-apk.yml',
+      language: 'yaml',
+      summary: 'GitHub Actions workflow สำหรับคอมไพล์ sun-browser-debug.apk ออนไลน์อัตโนมัติ',
+      content: `name: Build Sun Browser APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload Sun Browser APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sun-browser-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+`,
+    },
+    {
+      path: 'settings.gradle.kts',
+      language: 'gradle',
+      summary: 'การตั้งค่า Gradle Repositories และโมดูล :app',
+      content: `pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "SunBrowser"
+include(":app")
+`,
+    },
+    {
+      path: 'build.gradle.kts',
+      language: 'gradle',
+      summary: 'Root Gradle build plugins สำหรับ Android และ Kotlin',
+      content: `plugins {
+    id("com.android.application") version "8.7.2" apply false
+    id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+}
+`,
+    },
+    {
+      path: 'gradle.properties',
+      language: 'properties',
+      summary: 'ตั้งค่าหน่วยความจำ JVM และ AndroidX',
+      content: `org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+android.useAndroidX=true
+kotlin.code.style=official
+android.nonTransitiveRClass=true
+`,
+    },
+    {
+      path: 'app/build.gradle.kts',
+      language: 'gradle',
+      summary: 'Dependencies สำหรับ Android WebView, Material UI และ Android Auto CarAppService',
+      content: `plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "${packageName}"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "${packageName}"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0.0"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("com.google.android.material:material:1.12.0")
+    implementation("androidx.activity:activity-ktx:1.9.3")
+    implementation("androidx.car.app:app:1.7.0")
+    implementation("androidx.car.app:app-projected:1.7.0")
+}
+`,
+    },
+    {
+      path: 'app/proguard-rules.pro',
+      language: 'properties',
+      summary: 'กฎ ProGuard พื้นฐาน',
+      content: `-keep class ${packageName}.car.** { *; }
+`,
+    },
+    {
+      path: 'app/src/main/AndroidManifest.xml',
+      language: 'xml',
+      summary: 'ประกาศสิทธิ์ Internet และลงทะเบียน SunCarAppService สำหรับ Android Auto',
+      content: `<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <uses-feature
+        android:name="android.hardware.type.automotive"
+        android:required="false" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@drawable/ic_sun_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@drawable/ic_sun_launcher"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.SunBrowser"
+        android:usesCleartextTraffic="true">
+
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
+        <meta-data
+            android:name="androidx.car.app.minCarAppApiLevel"
+            android:value="1" />
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".car.SunCarAppService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.IOT" />
+            </intent-filter>
+        </service>
+    </application>
+
+</manifest>
+`,
+    },
+    {
+      path: 'app/src/main/res/xml/automotive_app_desc.xml',
+      language: 'xml',
+      summary: 'ไฟล์กำหนดคุณสมบัติให้ระบบ Android Auto มองเห็น Sun Browser',
+      content: `<?xml version="1.0" encoding="utf-8"?>
+<automotiveApp>
+    <uses name="template" />
+</automotiveApp>
+`,
+    },
+    {
+      path: 'app/src/main/res/values/strings.xml',
+      language: 'xml',
+      summary: 'ชื่อแอปและข้อความระบบ',
+      content: `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">${appName}</string>
+</resources>
+`,
+    },
+    {
+      path: 'app/src/main/res/values/themes.xml',
+      language: 'xml',
+      summary: 'ธีม Material Dark OLED พื้นหลังดำสนิทตัดสีส้มทอง Sun Amber',
+      content: `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SunBrowser" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#F59E0B</item>
+        <item name="colorOnPrimary">#07090F</item>
+        <item name="android:windowBackground">#07090F</item>
+        <item name="android:statusBarColor">#07090F</item>
+        <item name="android:navigationBarColor">#0A0E17</item>
+    </style>
+</resources>
+`,
+    },
+    {
+      path: 'app/src/main/res/drawable/ic_sun_launcher.xml',
+      language: 'xml',
+      summary: 'ไอคอน Sun Browser แบบ Vector สำหรับ Launcher และ Android Auto',
+      content: `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#07090F"
+        android:pathData="M0,0h108v108h-108z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M54,32a22,22 0 1,0 0,44a22,22 0 1,0 0,-44z" />
+    <path
+        android:strokeColor="#FBBF24"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M54,14v10 M54,84v10 M14,54h10 M84,54h10 M26,26l7,7 M75,75l7,7 M82,26l-7,7 M33,75l-7,7" />
+</vector>
+`,
+    },
+    {
+      path: `app/src/main/java/${packagePath}/BrowserConfig.kt`,
+      language: 'kotlin',
+      summary: 'ค่าตั้งต้นของ Favorite (YouTube, TikTok) และสถานะ Ad-Block/Quota Saver ที่ซิงก์จากเว็บ',
+      content: `package ${packageName}
+
+enum class QuotaTier(val label: String) {
+    NORMAL("ปกติ"),
+    BALANCED("สมดุล"),
+    ULTRA_TEXT("ข้อความล้วน")
+}
+
+data class FavoriteSite(
+    val title: String,
+    val subtitle: String,
+    val url: String,
+    val monogram: String,
+    val accentHex: String,
+    val pinnedToCar: Boolean
+)
+
+object BrowserConfig {
+    @Volatile
+    var adBlockEnabled: Boolean = ${options.settings.adBlockEnabled}
+
+    @Volatile
+    var quotaTier: QuotaTier = ${quotaTierKotlin}
+
+    @Volatile
+    var blockImages: Boolean = ${options.settings.blockImages}
+
+    @Volatile
+    var javascriptEnabled: Boolean = ${options.settings.javascriptEnabled}
+
+    @Volatile
+    var desktopMode: Boolean = ${options.settings.desktopUserAgent}
+
+    @Volatile
+    var adsBlockedCount: Int = 0
+
+    @Volatile
+    var savedRequestsCount: Int = 0
+
+    val defaultFavorites: MutableList<FavoriteSite> = mutableListOf(
+${favoritesListKotlin}
+    )
+}
+`,
+    },
+    {
+      path: `app/src/main/java/${packagePath}/AdBlockerEngine.kt`,
+      language: 'kotlin',
+      summary: 'เอนจินดักจับคำขอเครือข่ายผ่าน shouldInterceptRequest เพื่อบล็อกโฆษณาและตัดรูปภาพประหยัดโควต้า',
+      content: `package ${packageName}
+
+import android.net.Uri
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import java.io.ByteArrayInputStream
+import java.util.Locale
+
+object AdBlockerEngine {
+
+    private val adAndTrackerHosts = setOf(
+        "doubleclick.net",
+        "googlesyndication.com",
+        "googleadservices.com",
+        "adservice.google.com",
+        "pagead2.googlesyndication.com",
+        "analytics.google.com",
+        "google-analytics.com",
+        "googletagmanager.com",
+        "ads.youtube.com",
+        "adnxs.com",
+        "taboola.com",
+        "outbrain.com",
+        "criteo.com",
+        "facebook.net",
+        "connect.facebook.net",
+        "ads.tiktok.com",
+        "analytics.tiktok.com",
+        "scorecardresearch.com",
+        "pubmatic.com",
+        "rubiconproject.com"
+    )
+
+    private val heavyImageExtensions = setOf(
+        ".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".svg", ".ico"
+    )
+
+    private val heavyFontAndMediaExtensions = setOf(
+        ".woff", ".woff2", ".ttf", ".otf"
+    )
+
+    fun interceptRequest(request: WebResourceRequest): WebResourceResponse? {
+        val uri = request.url ?: return null
+        val host = uri.host?.lowercase(Locale.US) ?: return null
+        val path = uri.path?.lowercase(Locale.US).orEmpty()
+
+        if (BrowserConfig.adBlockEnabled && isAdOrTrackerHost(host, uri)) {
+            BrowserConfig.adsBlockedCount++
+            return emptyResponse()
+        }
+
+        val tier = BrowserConfig.quotaTier
+        val shouldBlockImages = BrowserConfig.blockImages || tier == QuotaTier.ULTRA_TEXT
+
+        if (shouldBlockImages && heavyImageExtensions.any { path.endsWith(it) }) {
+            BrowserConfig.savedRequestsCount++
+            return emptyResponse()
+        }
+
+        if (tier == QuotaTier.ULTRA_TEXT && heavyFontAndMediaExtensions.any { path.endsWith(it) }) {
+            BrowserConfig.savedRequestsCount++
+            return emptyResponse()
+        }
+
+        if (tier == QuotaTier.BALANCED && (host.contains("telemetry") || host.contains("metrics"))) {
+            BrowserConfig.savedRequestsCount++
+            return emptyResponse()
+        }
+
+        return null
+    }
+
+    private fun isAdOrTrackerHost(host: String, uri: Uri): Boolean {
+        if (adAndTrackerHosts.any { domain -> host == domain || host.endsWith(".$domain") }) {
+            return true
+        }
+        val full = uri.toString().lowercase(Locale.US)
+        return full.contains("/pagead/") || full.contains("doubleclick") || full.contains("ad_break")
+    }
+
+    private fun emptyResponse(): WebResourceResponse {
+        return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+    }
+}
+`,
+    },
+    {
+      path: `app/src/main/java/${packagePath}/MainActivity.kt`,
+      language: 'kotlin',
+      summary: 'หน้าจอหลักของ Sun Browser บน Android พร้อม WebView, Speed Dial Favorites, แถบมือเดียว และ Quick Options',
+      content: `package ${packageName}
+
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.switchmaterial.SwitchMaterial
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var urlInput: EditText
+    private lateinit var shieldStatusText: TextView
+    private lateinit var progressBar: ProgressBar
+    private lateinit var webView: WebView
+    private lateinit var homeScroll: ScrollView
+    private lateinit var favoritesContainer: LinearLayout
+
+    private val bgObsidian = Color.parseColor("#07090F")
+    private val bgSurface = Color.parseColor("#111622")
+    private val bgChrome = Color.parseColor("#0A0E17")
+    private val accentAmber = Color.parseColor("#F59E0B")
+    private val accentEmerald = Color.parseColor("#10B981")
+    private val textPrimary = Color.parseColor("#F1F5F9")
+    private val textMuted = Color.parseColor("#94A3B8")
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        buildUi()
+        handleIncomingIntent(intent)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (homeScroll.visibility != View.VISIBLE && webView.canGoBack()) {
+                    webView.goBack()
+                } else if (homeScroll.visibility != View.VISIBLE) {
+                    showHome()
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        val targetUrl = intent?.getStringExtra("OPEN_URL") ?: intent?.dataString
+        if (!targetUrl.isNullOrBlank()) {
+            loadUrl(targetUrl)
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun buildUi() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(bgObsidian)
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        // Top URL & Shield Bar
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(bgChrome)
+            setPadding(dp(12), dp(10), dp(12), dp(8))
+        }
+
+        val urlRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val shieldBtn = Button(this).apply {
+            text = "Shield"
+            textSize = 11f
+            setTextColor(accentEmerald)
+            setBackgroundColor(bgSurface)
+            setPadding(dp(10), 0, dp(10), 0)
+            setOnClickListener { showQuickOptionsSheet() }
+        }
+
+        urlInput = EditText(this).apply {
+            hint = "พิมพ์ URL หรือค้นหา..."
+            setHintTextColor(textMuted)
+            setTextColor(textPrimary)
+            textSize = 13f
+            setSingleLine(true)
+            imeOptions = EditorInfo.IME_ACTION_GO
+            setBackgroundColor(bgSurface)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                marginStart = dp(8)
+                marginEnd = dp(8)
+            }
+            setOnEditorActionListener { _, actionId, event ->
+                if (actionId == EditorInfo.IME_ACTION_GO ||
+                    (event != null && event.keyCode == KeyEvent.KEYCODE_ENTER)
+                ) {
+                    loadUrl(text.toString())
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+
+        val reloadBtn = Button(this).apply {
+            text = "Go"
+            textSize = 12f
+            setTextColor(bgObsidian)
+            setBackgroundColor(accentAmber)
+            setOnClickListener { loadUrl(urlInput.text.toString()) }
+        }
+
+        urlRow.addView(shieldBtn)
+        urlRow.addView(urlInput)
+        urlRow.addView(reloadBtn)
+
+        shieldStatusText = TextView(this).apply {
+            textSize = 11f
+            setTextColor(accentEmerald)
+            setPadding(dp(4), dp(6), dp(4), 0)
+        }
+
+        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3))
+        }
+
+        topBar.addView(urlRow)
+        topBar.addView(shieldStatusText)
+        topBar.addView(progressBar)
+
+        // Content Frame (Home Speed Dial + WebView)
+        val contentFrame = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+
+        webView = WebView(this).apply {
+            visibility = View.GONE
+            setBackgroundColor(bgObsidian)
+            settings.javaScriptEnabled = BrowserConfig.javascriptEnabled
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            settings.loadsImagesAutomatically = !BrowserConfig.blockImages &&
+                BrowserConfig.quotaTier != QuotaTier.ULTRA_TEXT
+
+            webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): WebResourceResponse? {
+                    if (request == null) return null
+                    val intercepted = AdBlockerEngine.interceptRequest(request)
+                    if (intercepted != null) {
+                        runOnUiThread { updateStatusLine() }
+                    }
+                    return intercepted
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    if (!url.isNullOrBlank()) {
+                        urlInput.setText(url)
+                    }
+                    updateStatusLine()
+                }
+            }
+
+            webChromeClient = object : WebChromeClient() {
+                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                    progressBar.progress = newProgress
+                    progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
+                }
+            }
+        }
+
+        homeScroll = ScrollView(this).apply {
+            setBackgroundColor(bgObsidian)
+            setPadding(dp(16), dp(20), dp(16), dp(20))
+        }
+
+        val homeBody = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        val titleView = TextView(this).apply {
+            text = "${appName}"
+            textSize = 22f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(accentAmber)
+        }
+
+        val subtitleView = TextView(this).apply {
+            text = "ส่วนตัว · บล็อกโฆษณา · โหมดประหยัดโควต้า"
+            textSize = 12f
+            setTextColor(textMuted)
+            setPadding(0, dp(4), 0, dp(18))
+        }
+
+        val favHeader = TextView(this).apply {
+            text = "Favorite ลัด"
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(textPrimary)
+            setPadding(0, 0, 0, dp(10))
+        }
+
+        favoritesContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        homeBody.addView(titleView)
+        homeBody.addView(subtitleView)
+        homeBody.addView(favHeader)
+        homeBody.addView(favoritesContainer)
+        homeScroll.addView(homeBody)
+
+        contentFrame.addView(webView)
+        contentFrame.addView(homeScroll)
+
+        // Bottom 1-Handed Thumb Navigation Bar
+        val bottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(bgChrome)
+            setPadding(dp(6), dp(6), dp(6), dp(8))
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        bottomBar.addView(createNavButton("ย้อนกลับ", false) {
+            if (homeScroll.visibility != View.VISIBLE && webView.canGoBack()) {
+                webView.goBack()
+            } else {
+                showHome()
+            }
+        })
+        bottomBar.addView(createNavButton("ถัดไป", false) {
+            if (webView.canGoForward()) webView.goForward()
+        })
+        bottomBar.addView(createNavButton("Quick", true) {
+            showQuickOptionsSheet()
+        })
+        bottomBar.addView(createNavButton("Favorite", false) {
+            showFavoritesSheet()
+        })
+        bottomBar.addView(createNavButton("หน้าแรก", false) {
+            showHome()
+        })
+
+        root.addView(topBar)
+        root.addView(contentFrame)
+        root.addView(bottomBar)
+        setContentView(root)
+
+        renderHomeFavorites()
+        updateStatusLine()
+    }
+
+    private fun createNavButton(label: String, isPrimary: Boolean, onClick: () -> Unit): Button {
+        return Button(this).apply {
+            text = label
+            textSize = 11f
+            isAllCaps = false
+            setTextColor(if (isPrimary) bgObsidian else textPrimary)
+            setBackgroundColor(if (isPrimary) accentAmber else bgChrome)
+            layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                marginStart = dp(3)
+                marginEnd = dp(3)
+            }
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun renderHomeFavorites() {
+        favoritesContainer.removeAllViews()
+        for (fav in BrowserConfig.defaultFavorites) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                background = GradientDrawable().apply {
+                    setColor(bgSurface)
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(1, Color.parseColor("#1E293B"))
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(10)
+                }
+                setOnClickListener { loadUrl(fav.url) }
+            }
+
+            val badge = TextView(this).apply {
+                text = fav.monogram
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(bgObsidian)
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor(fav.accentHex))
+                    cornerRadius = dp(10).toFloat()
+                }
+                layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+            }
+
+            val textCol = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = dp(12)
+                }
+            }
+
+            val title = TextView(this).apply {
+                text = fav.title
+                textSize = 15f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(textPrimary)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }
+
+            val sub = TextView(this).apply {
+                text = fav.subtitle
+                textSize = 12f
+                setTextColor(textMuted)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }
+
+            textCol.addView(title)
+            textCol.addView(sub)
+            card.addView(badge)
+            card.addView(textCol)
+            favoritesContainer.addView(card)
+        }
+    }
+
+    private fun loadUrl(raw: String) {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return
+        val target = when {
+            trimmed.startsWith("http://") || trimmed.startsWith("https://") -> trimmed
+            trimmed.contains(".") -> "https://$trimmed"
+            else -> "https://www.google.com/search?q=\${android.net.Uri.encode(trimmed)}"
+        }
+        homeScroll.visibility = View.GONE
+        webView.visibility = View.VISIBLE
+        urlInput.setText(target)
+        applyWebSettings()
+        webView.loadUrl(target)
+    }
+
+    private fun showHome() {
+        webView.visibility = View.GONE
+        homeScroll.visibility = View.VISIBLE
+        urlInput.setText("")
+        renderHomeFavorites()
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun applyWebSettings() {
+        val ws = webView.settings
+        ws.javaScriptEnabled = BrowserConfig.javascriptEnabled
+        val hideImages = BrowserConfig.blockImages || BrowserConfig.quotaTier == QuotaTier.ULTRA_TEXT
+        ws.loadsImagesAutomatically = !hideImages
+        ws.blockNetworkImage = hideImages
+        ws.userAgentString = if (BrowserConfig.desktopMode) {
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        } else {
+            null
+        }
+        updateStatusLine()
+    }
+
+    private fun updateStatusLine() {
+        val shield = if (BrowserConfig.adBlockEnabled) "Shield เปิด" else "Shield ปิด"
+        shieldStatusText.text =
+            "$shield · \${BrowserConfig.quotaTier.label} · บล็อก \${BrowserConfig.adsBlockedCount} · ประหยัด \${BrowserConfig.savedRequestsCount}"
+    }
+
+    private fun showQuickOptionsSheet() {
+        val dialog = BottomSheetDialog(this)
+        val sheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(bgSurface)
+            setPadding(dp(18), dp(18), dp(18), dp(22))
+        }
+
+        val header = TextView(this).apply {
+            text = "Quick Options"
+            textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(accentAmber)
+            setPadding(0, 0, 0, dp(12))
+        }
+        sheet.addView(header)
+
+        // 3-Tier Quota Saver Buttons
+        val quotaRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 0, 0, dp(14))
+        }
+        for (tier in QuotaTier.entries) {
+            val active = BrowserConfig.quotaTier == tier
+            val btn = Button(this).apply {
+                text = tier.label
+                textSize = 12f
+                isAllCaps = false
+                setTextColor(if (active) bgObsidian else textPrimary)
+                setBackgroundColor(if (active) accentAmber else bgChrome)
+                layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                    marginEnd = dp(6)
+                }
+                setOnClickListener {
+                    BrowserConfig.quotaTier = tier
+                    applyWebSettings()
+                    if (webView.visibility == View.VISIBLE) webView.reload()
+                    dialog.dismiss()
+                }
+            }
+            quotaRow.addView(btn)
+        }
+        sheet.addView(quotaRow)
+
+        sheet.addView(createSwitchRow("บล็อกโฆษณาและตัวติดตาม", BrowserConfig.adBlockEnabled) { checked ->
+            BrowserConfig.adBlockEnabled = checked
+            updateStatusLine()
+            if (webView.visibility == View.VISIBLE) webView.reload()
+        })
+
+        sheet.addView(createSwitchRow("ปิดโหลดรูปภาพ (Block Images)", BrowserConfig.blockImages) { checked ->
+            BrowserConfig.blockImages = checked
+            applyWebSettings()
+            if (webView.visibility == View.VISIBLE) webView.reload()
+        })
+
+        sheet.addView(createSwitchRow("เปิดใช้งาน JavaScript", BrowserConfig.javascriptEnabled) { checked ->
+            BrowserConfig.javascriptEnabled = checked
+            applyWebSettings()
+            if (webView.visibility == View.VISIBLE) webView.reload()
+        })
+
+        sheet.addView(createSwitchRow("โหมดเดสก์ท็อป (Desktop UA)", BrowserConfig.desktopMode) { checked ->
+            BrowserConfig.desktopMode = checked
+            applyWebSettings()
+            if (webView.visibility == View.VISIBLE) webView.reload()
+        })
+
+        val clearBtn = Button(this).apply {
+            text = "ล้างแคชและรีเซ็ตตัวนับ"
+            isAllCaps = false
+            setTextColor(textPrimary)
+            setBackgroundColor(bgChrome)
+            setOnClickListener {
+                webView.clearCache(true)
+                BrowserConfig.adsBlockedCount = 0
+                BrowserConfig.savedRequestsCount = 0
+                updateStatusLine()
+                Toast.makeText(this@MainActivity, "ล้างแคชแล้ว", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+            }
+        }
+        sheet.addView(clearBtn)
+
+        dialog.setContentView(sheet)
+        dialog.show()
+    }
+
+    private fun showFavoritesSheet() {
+        val dialog = BottomSheetDialog(this)
+        val sheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(bgSurface)
+            setPadding(dp(18), dp(18), dp(18), dp(22))
+        }
+
+        val header = TextView(this).apply {
+            text = "Favorites"
+            textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(accentAmber)
+            setPadding(0, 0, 0, dp(12))
+        }
+        sheet.addView(header)
+
+        for (fav in BrowserConfig.defaultFavorites) {
+            val btn = Button(this).apply {
+                text = "\${fav.title} — \${fav.subtitle}"
+                isAllCaps = false
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                setTextColor(textPrimary)
+                setBackgroundColor(bgChrome)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(48)
+                ).apply {
+                    bottomMargin = dp(8)
+                }
+                setOnClickListener {
+                    dialog.dismiss()
+                    loadUrl(fav.url)
+                }
+            }
+            sheet.addView(btn)
+        }
+
+        dialog.setContentView(sheet)
+        dialog.show()
+    }
+
+    private fun createSwitchRow(
+        label: String,
+        initial: Boolean,
+        onToggle: (Boolean) -> Unit
+    ): SwitchMaterial {
+        return SwitchMaterial(this).apply {
+            text = label
+            isChecked = initial
+            setTextColor(textPrimary)
+            textSize = 13f
+            setPadding(0, dp(6), 0, dp(6))
+            setOnCheckedChangeListener { _, isChecked -> onToggle(isChecked) }
+        }
+    }
+
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
+    }
+}
+`,
+    },
+    {
+      path: `app/src/main/java/${packagePath}/car/SunCarAppService.kt`,
+      language: 'kotlin',
+      summary: 'Android Auto CarAppService แสดง Favorites (YouTube, TikTok) และปุ่มควบคุม Quick บนจอรถยนต์',
+      content: `package ${packageName}.car
+
+import android.content.Intent
+import androidx.car.app.CarAppService
+import androidx.car.app.CarContext
+import androidx.car.app.Screen
+import androidx.car.app.Session
+import androidx.car.app.model.Action
+import androidx.car.app.model.ItemList
+import androidx.car.app.model.ListTemplate
+import androidx.car.app.model.Row
+import androidx.car.app.model.Template
+import androidx.car.app.validation.HostValidator
+import ${packageName}.BrowserConfig
+import ${packageName}.MainActivity
+import ${packageName}.QuotaTier
+
+class SunCarAppService : CarAppService() {
+
+    override fun createHostValidator(): HostValidator {
+        return HostValidator.ALLOW_ALL_HOSTS_VALIDATOR
+    }
+
+    override fun onCreateSession(): Session {
+        return object : Session() {
+            override fun onCreateScreen(intent: Intent): Screen {
+                return SunCarHomeScreen(carContext)
+            }
+        }
+    }
+}
+
+class SunCarHomeScreen(carContext: CarContext) : Screen(carContext) {
+
+    override fun onGetTemplate(): Template {
+        val listBuilder = ItemList.Builder()
+
+        for (fav in BrowserConfig.defaultFavorites.filter { it.pinnedToCar }) {
+            listBuilder.addItem(
+                Row.Builder()
+                    .setTitle(fav.title)
+                    .addText("\${fav.subtitle} · \${fav.url}")
+                    .setOnClickListener {
+                        val launchIntent = Intent(carContext, MainActivity::class.java).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            putExtra("OPEN_URL", fav.url)
+                        }
+                        carContext.startActivity(launchIntent)
+                    }
+                    .build()
+            )
+        }
+
+        listBuilder.addItem(
+            Row.Builder()
+                .setTitle("Ad-Blocker: " + if (BrowserConfig.adBlockEnabled) "เปิดอยู่" else "ปิด")
+                .addText("แตะเพื่อสลับสถานะบล็อกโฆษณา")
+                .setOnClickListener {
+                    BrowserConfig.adBlockEnabled = !BrowserConfig.adBlockEnabled
+                    invalidate()
+                }
+                .build()
+        )
+
+        listBuilder.addItem(
+            Row.Builder()
+                .setTitle("โหมดประหยัดโควต้า: " + BrowserConfig.quotaTier.label)
+                .addText("แตะเพื่อสลับ ปกติ / สมดุล / ข้อความล้วน")
+                .setOnClickListener {
+                    val values = QuotaTier.entries
+                    val next = values[(values.indexOf(BrowserConfig.quotaTier) + 1) % values.size]
+                    BrowserConfig.quotaTier = next
+                    invalidate()
+                }
+                .build()
+        )
+
+        return ListTemplate.Builder()
+            .setTitle("${appName}")
+            .setHeaderAction(Action.APP_ICON)
+            .setSingleList(listBuilder.build())
+            .build()
+    }
+}
+`,
+    },
+    {
+      path: 'README.md',
+      language: 'markdown',
+      summary: 'คู่มือภาษาไทยสำหรับอัปโหลดขึ้น GitHub เพื่อรับไฟล์ APK และติดตั้งลงมือถือ/Android Auto',
+      content: `# ${appName} (Android Kotlin + Android Auto)
+
+โปรเจกต์ Android Native ของ **${appName}** พร้อมระบบ:
+- **Favorite & Quick Mode** (YouTube, TikTok และลิงก์ที่คุณตั้งค่าไว้)
+- **Ad-Blocker & 3-Tier Quota Saver** ผ่าน \`WebViewClient.shouldInterceptRequest\`
+- **Android Auto CarAppService** สำหรับแสดงผลบนหน้าจอรถยนต์ในโหมด Developer Settings
+- **GitHub Actions** (\`.github/workflows/build-apk.yml\`) สำหรับ Build ไฟล์ \`.apk\` ออนไลน์ฟรี
+
+## วิธีสร้างไฟล์ .APK ออนไลน์ด้วย GitHub Actions
+1. สร้าง Repository ใหม่บน GitHub (Public หรือ Private ก็ได้)
+2. แตกไฟล์ \`.zip\` นี้แล้วอัปโหลดไฟล์ทั้งหมด (รวมโฟลเดอร์ \`.github\`) ขึ้น GitHub
+3. เปิดแท็บ **Actions** บน GitHub แล้วรอ Workflow **Build Sun Browser APK** ทำงานเสร็จ (~2-3 นาที)
+4. ดาวน์โหลดไฟล์ **sun-browser-debug-apk** จากส่วน **Artifacts**
+
+## วิธีติดตั้งสำหรับ Android Auto โหมดส่วนตัว
+1. เปิด **Developer settings** ในแอป Android Auto บนมือถือ (แตะ Version 10 ครั้ง) แล้วติ๊ก **Unknown sources**
+2. ติดตั้งไฟล์ APK ผ่าน ADB ด้วยคำสั่ง:
+\`\`\`bash
+adb install -i "com.android.vending" -r app-debug.apk
+\`\`\`
+`,
+    },
+  ];
+
+  return files;
+}
+
+export async function downloadAndroidProjectZip(
+  options: AndroidProjectOptions
+): Promise<void> {
+  const files = generateAndroidProjectFiles(options);
+  const zip = new JSZip();
+
+  for (const file of files) {
+    zip.file(file.path, file.content);
+  }
+
+  const blob = await zip.generateAsync({ type: 'blob' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  const slug = (options.appName.trim() || 'sun-browser')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  anchor.href = url;
+  anchor.download = `${slug || 'sun-browser'}-android-project.zip`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  URL.revokeObjectURL(url);
+}
