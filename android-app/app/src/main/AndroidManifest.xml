@@ -3,6 +3,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
 
     <uses-feature
         android:name="android.hardware.type.automotive"
@@ -22,8 +24,8 @@
             android:resource="@xml/automotive_app_desc" />
 
         <meta-data
-            android:name="com.google.android.gms.car.notification.SmallIcon"
-            android:resource="@drawable/ic_sun_launcher" />
+            android:name="androidx.car.app.minCarAppApiLevel"
+            android:value="1" />
 
         <activity
             android:name=".MainActivity"
@@ -44,10 +46,11 @@
         </activity>
 
         <service
-            android:name=".car.SunMediaBrowserService"
+            android:name=".car.SunCarAppService"
             android:exported="true">
             <intent-filter>
-                <action android:name="android.media.browse.MediaBrowserService" />
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.NAVIGATION" />
             </intent-filter>
         </service>
     </application>

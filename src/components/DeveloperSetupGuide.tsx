@@ -3,16 +3,17 @@ import { Check, Copy, Smartphone, Car, Terminal, ShieldCheck } from 'lucide-reac
 
 const ADB_COMMAND = 'adb install -i "com.android.vending" -r sun-browser.apk';
 
-const MANIFEST_SNIPPET = `<service
-    android:name=".car.SunMediaBrowserService"
+const MANIFEST_SNIPPET = `<uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+<uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
+
+<service
+    android:name=".car.SunCarAppService"
     android:exported="true">
     <intent-filter>
-        <action android:name="android.media.browse.MediaBrowserService" />
+        <action android:name="androidx.car.app.CarAppService" />
+        <category android:name="androidx.car.app.category.NAVIGATION" />
     </intent-filter>
-</service>
-<meta-data
-    android:name="com.google.android.gms.car.application"
-    android:resource="@xml/automotive_app_desc" />`;
+</service>`;
 
 export function DeveloperSetupGuide() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -53,9 +54,9 @@ export function DeveloperSetupGuide() {
     {
       num: 4,
       icon: <ShieldCheck className="h-5 w-5 text-emerald-400" />,
-      title: 'ใช้ MediaBrowserService (<uses name="media" />) แทน CarAppService เพื่อผ่านการตรวจของ Unknown Sources',
+      title: 'ใช้ CarAppService (NAVIGATION) + SurfaceCallback + Presentation เพื่อฉาย WebView ขึ้นจอรถ',
       detail:
-        'นโยบายของ Google Android Auto กำหนดว่าสวิตช์ Unknown Sources จะปลดล็อกเฉพาะแอปกลุ่ม MediaBrowserService เท่านั้น (ไม่รวม CarAppService/Template) ตัวแอปจึงใช้ SunMediaBrowserService เพื่อให้ไอคอน Sun Browser แสดงขึ้นในปรับแต่ง Launcher และหน้าจอรถได้จริง',
+        'MediaBrowserService แสดงได้เฉพาะหน้าปกเพลงสีเทาและปุ่มเล่นเสียงเท่านั้น ตัวแอปจึงใช้ NavigationTemplate + VirtualDisplay + Presentation เพื่อส่งภาพ WebView ของ YouTube และ TikTok ขึ้นจอรถโดยตรง โดยต้องติดตั้งผ่าน KingInstaller หรือ adb install -i "com.android.vending" เพื่อให้ไอคอนแสดงใน Android Auto',
     },
   ];
 
@@ -140,7 +141,7 @@ export function DeveloperSetupGuide() {
         <div className="rounded-2xl border border-white/10 bg-[#111622] p-5">
           <div className="mb-3 flex items-center justify-between">
             <h3 className="font-display text-sm font-semibold text-slate-100">
-              โครงสร้าง AndroidManifest สำหรับ MediaBrowserService
+              โครงสร้าง AndroidManifest สำหรับ Navigation Surface WebView
             </h3>
             <button
               type="button"
