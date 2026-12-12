@@ -185,10 +185,8 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(bgObsidian)
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
-            CookieManager.getInstance().apply {
-                setAcceptCookie(true)
-                setAcceptThirdPartyCookies(this@apply, true)
-            }
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
             settings.javaScriptEnabled = BrowserConfig.javascriptEnabled
             settings.domStorageEnabled = true
@@ -271,7 +269,7 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
-                    if (customView != null) {
+                    if (view == null || customView != null) {
                         callback?.onCustomViewHidden()
                         return
                     }
