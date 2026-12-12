@@ -159,7 +159,7 @@ android.nonTransitiveRClass=true
     {
       path: 'app/build.gradle.kts',
       language: 'gradle',
-      summary: 'Dependencies สำหรับ Android WebView, Material UI และ Android Auto CarAppService (Surface Projection)',
+      summary: 'Dependencies สำหรับ Android WebView, Material UI และ Android Auto MediaBrowserService',
       content: `plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -173,8 +173,8 @@ android {
         applicationId = "${packageName}"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.0.4"
     }
 
     buildTypes {
@@ -202,8 +202,7 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.activity:activity-ktx:1.9.3")
-    implementation("androidx.car.app:app:1.7.0")
-    implementation("androidx.car.app:app-projected:1.7.0")
+    implementation("androidx.media:media:1.7.0")
 }
 `,
     },
@@ -217,14 +216,12 @@ dependencies {
     {
       path: 'app/src/main/AndroidManifest.xml',
       language: 'xml',
-      summary: 'ประกาศสิทธิ์ Internet, Surface และลงทะเบียน SunCarAppService (NAVIGATION) สำหรับฉาย WebView ขึ้นจอรถ',
+      summary: 'ประกาศสิทธิ์ Internet และลงทะเบียน SunMediaBrowserService สำหรับ Android Auto',
       content: `<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
-    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
 
     <uses-feature
         android:name="android.hardware.type.automotive"
@@ -244,8 +241,8 @@ dependencies {
             android:resource="@xml/automotive_app_desc" />
 
         <meta-data
-            android:name="androidx.car.app.minCarAppApiLevel"
-            android:value="1" />
+            android:name="com.google.android.gms.car.notification.SmallIcon"
+            android:resource="@drawable/ic_sun_launcher" />
 
         <activity
             android:name=".MainActivity"
@@ -266,11 +263,10 @@ dependencies {
         </activity>
 
         <service
-            android:name=".car.SunCarAppService"
+            android:name=".car.SunMediaBrowserService"
             android:exported="true">
             <intent-filter>
-                <action android:name="androidx.car.app.CarAppService" />
-                <category android:name="androidx.car.app.category.NAVIGATION" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
     </application>
@@ -281,10 +277,10 @@ dependencies {
     {
       path: 'app/src/main/res/xml/automotive_app_desc.xml',
       language: 'xml',
-      summary: 'ไฟล์กำหนดคุณสมบัติ Template ให้ CarAppService ฉาย WebView ผ่าน Navigation Surface',
+      summary: 'ไฟล์กำหนดคุณสมบัติ media ให้ Android Auto มองเห็นไอคอน Sun Browser ใน Unknown sources',
       content: `<?xml version="1.0" encoding="utf-8"?>
 <automotiveApp>
-    <uses name="template" />
+    <uses name="media" />
 </automotiveApp>
 `,
     },
@@ -335,54 +331,6 @@ dependencies {
         android:strokeWidth="5"
         android:strokeLineCap="round"
         android:pathData="M54,14v10 M54,84v10 M14,54h10 M84,54h10 M26,26l7,7 M75,75l7,7 M82,26l-7,7 M33,75l-7,7" />
-</vector>
-`,
-    },
-    {
-      path: 'app/src/main/res/drawable/ic_pan_touch.xml',
-      language: 'xml',
-      summary: 'ไอคอน Pan สำหรับปลดล็อกการสัมผัสหน้าจอ WebView บนรถ',
-      content: `<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M12,2L8,6h3v5H6V8l-4,4 4,4v-3h5v5H8l4,4 4,-4h-3v-5h5v3l4,-4 -4,-4v3h-5V6h3z" />
-</vector>
-`,
-    },
-    {
-      path: 'app/src/main/res/drawable/ic_nav_back.xml',
-      language: 'xml',
-      summary: 'ไอคอนปุ่มย้อนกลับบนแถบ Android Auto',
-      content: `<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z" />
-</vector>
-`,
-    },
-    {
-      path: 'app/src/main/res/drawable/ic_nav_reload.xml',
-      language: 'xml',
-      summary: 'ไอคอนปุ่มรีเฟรชหน้าเว็บบนแถบ Android Auto',
-      content: `<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M17.65,6.35A7.958,7.958 0,0 0,12 4c-4.42,0 -7.99,3.58 -7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08A5.99,5.99 0,0 1,12 18c-3.31,0 -6,-2.69 -6,-6s2.69,-6 6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z" />
 </vector>
 `,
     },
@@ -1212,326 +1160,275 @@ class MainActivity : AppCompatActivity() {
 `,
     },
     {
-      path: `app/src/main/java/${packagePath}/car/SunCarAppService.kt`,
+      path: `app/src/main/java/${packagePath}/car/SunMediaBrowserService.kt`,
       language: 'kotlin',
-      summary: 'Android Auto CarAppService + VirtualDisplay + Presentation(WebView) สำหรับฉาย YouTube/TikTok สดขึ้นจอรถยนต์',
+      summary: 'Android Auto MediaBrowserService พร้อมภาพปกไอคอน YouTube/TikTok ความละเอียดสูงและปุ่มควบคุมเสียง',
       content: `package ${packageName}.car
 
-import android.annotation.SuppressLint
-import android.app.Presentation
-import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
-import android.hardware.display.DisplayManager
-import android.hardware.display.VirtualDisplay
-import android.net.Uri
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.os.SystemClock
-import android.view.MotionEvent
-import android.view.View
-import android.view.ViewGroup
-import android.view.WindowManager
-import android.webkit.CookieManager
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import androidx.car.app.AppManager
-import androidx.car.app.CarAppService
-import androidx.car.app.CarContext
-import androidx.car.app.Screen
-import androidx.car.app.Session
-import androidx.car.app.SurfaceCallback
-import androidx.car.app.SurfaceContainer
-import androidx.car.app.annotations.RequiresCarApi
-import androidx.car.app.model.Action
-import androidx.car.app.model.ActionStrip
-import androidx.car.app.model.CarIcon
-import androidx.car.app.model.Template
-import androidx.car.app.navigation.model.NavigationTemplate
-import androidx.car.app.validation.HostValidator
-import androidx.core.graphics.drawable.IconCompat
-import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.LifecycleOwner
-import ${packageName}.AdBlockerEngine
+import android.support.v4.media.MediaBrowserCompat
+import android.support.v4.media.MediaDescriptionCompat
+import android.support.v4.media.MediaMetadataCompat
+import android.support.v4.media.session.MediaSessionCompat
+import android.support.v4.media.session.PlaybackStateCompat
+import androidx.media.MediaBrowserServiceCompat
 import ${packageName}.BrowserConfig
+import ${packageName}.MainActivity
 import ${packageName}.QuotaTier
-import ${packageName}.R
 
-class SunCarAppService : CarAppService() {
+class SunMediaBrowserService : MediaBrowserServiceCompat() {
 
-    override fun createHostValidator(): HostValidator {
-        return HostValidator.ALLOW_ALL_HOSTS_VALIDATOR
-    }
+    private lateinit var mediaSession: MediaSessionCompat
 
-    override fun onCreateSession(): Session {
-        return SunBrowserCarSession()
-    }
-}
+    override fun onCreate() {
+        super.onCreate()
 
-class SunBrowserCarSession : Session() {
-    override fun onCreateScreen(intent: Intent): Screen {
-        return SunBrowserCarScreen(carContext)
-    }
-}
+        mediaSession = MediaSessionCompat(this, "SunBrowserCarMediaSession").apply {
+            setCallback(object : MediaSessionCompat.Callback() {
+                override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) {
+                    handleSelection(mediaId)
+                }
 
-class SunBrowserCarScreen(carContext: CarContext) : Screen(carContext), DefaultLifecycleObserver {
+                override fun onPlay() {
+                    updatePlaybackState(
+                        PlaybackStateCompat.STATE_PLAYING,
+                        "${appName}",
+                        "พร้อมเล่นเสียง YouTube / TikTok จากมือถือ",
+                        "SUN",
+                        "#F59E0B"
+                    )
+                }
 
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private var virtualDisplay: VirtualDisplay? = null
-    private var presentation: Presentation? = null
-    private var carWebView: WebView? = null
-    private var currentUrl: String =
-        BrowserConfig.defaultFavorites.firstOrNull()?.url ?: "https://m.youtube.com"
+                override fun onPause() {
+                    updatePlaybackState(
+                        PlaybackStateCompat.STATE_PAUSED,
+                        "${appName}",
+                        "หยุดชั่วคราว",
+                        "SUN",
+                        "#F59E0B"
+                    )
+                }
 
-    private val mobileChromeUserAgent =
-        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
-
-    private val surfaceCallback = object : SurfaceCallback {
-        override fun onSurfaceAvailable(surfaceContainer: SurfaceContainer) {
-            mainHandler.post {
-                createOrUpdateCarPresentation(surfaceContainer)
-            }
+                override fun onStop() {
+                    updatePlaybackState(
+                        PlaybackStateCompat.STATE_STOPPED,
+                        "${appName}",
+                        "เลือก YouTube หรือ TikTok",
+                        "SUN",
+                        "#F59E0B"
+                    )
+                }
+            })
+            isActive = true
         }
 
-        override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) {
-            mainHandler.post {
-                releaseCarPresentation()
-            }
+        sessionToken = mediaSession.sessionToken
+        updatePlaybackState(
+            PlaybackStateCompat.STATE_PAUSED,
+            "${appName}",
+            "เลือก YouTube หรือ TikTok จากรายการ",
+            "SUN",
+            "#F59E0B"
+        )
+    }
+
+    override fun onGetRoot(
+        clientPackageName: String,
+        clientUid: Int,
+        rootHints: Bundle?
+    ): BrowserRoot {
+        return BrowserRoot("sun_browser_root", null)
+    }
+
+    override fun onLoadChildren(
+        parentId: String,
+        result: Result<MutableList<MediaBrowserCompat.MediaItem>>
+    ) {
+        val items = mutableListOf<MediaBrowserCompat.MediaItem>()
+
+        for ((index, fav) in BrowserConfig.defaultFavorites.withIndex()) {
+            val art = createCardBitmap(fav.title, fav.monogram, fav.accentHex)
+            val desc = MediaDescriptionCompat.Builder()
+                .setMediaId("fav_\$index")
+                .setTitle(fav.title)
+                .setSubtitle("\${fav.subtitle} · เปิดบนมือถือและส่งเสียงออกรถ")
+                .setIconBitmap(art)
+                .build()
+
+            items.add(
+                MediaBrowserCompat.MediaItem(
+                    desc,
+                    MediaBrowserCompat.MediaItem.FLAG_PLAYABLE
+                )
+            )
         }
 
-        @RequiresCarApi(2)
-        override fun onScroll(distanceX: Float, distanceY: Float) {
-            mainHandler.post {
-                val webView = carWebView ?: return@post
-                webView.evaluateJavascript(
-                    "window.scrollBy(\${distanceX.toInt()}, \${distanceY.toInt()});",
-                    null
+        val adDesc = MediaDescriptionCompat.Builder()
+            .setMediaId("toggle_adblock")
+            .setTitle("Ad-Blocker: " + if (BrowserConfig.adBlockEnabled) "เปิดอยู่" else "ปิด")
+            .setSubtitle("แตะเพื่อสลับการบล็อกโฆษณา")
+            .setIconBitmap(createCardBitmap("Ad-Block", "AD", "#10B981"))
+            .build()
+
+        items.add(
+            MediaBrowserCompat.MediaItem(
+                adDesc,
+                MediaBrowserCompat.MediaItem.FLAG_PLAYABLE
+            )
+        )
+
+        val quotaDesc = MediaDescriptionCompat.Builder()
+            .setMediaId("cycle_quota")
+            .setTitle("ประหยัดโควต้า: " + BrowserConfig.quotaTier.label)
+            .setSubtitle("แตะเพื่อสลับ ปกติ / สมดุล / ข้อความล้วน")
+            .setIconBitmap(createCardBitmap("Quota", "QT", "#38BDF8"))
+            .build()
+
+        items.add(
+            MediaBrowserCompat.MediaItem(
+                quotaDesc,
+                MediaBrowserCompat.MediaItem.FLAG_PLAYABLE
+            )
+        )
+
+        result.sendResult(items)
+    }
+
+    private fun handleSelection(mediaId: String?) {
+        if (mediaId == null) return
+
+        when {
+            mediaId.startsWith("fav_") -> {
+                val index = mediaId.removePrefix("fav_").toIntOrNull()
+                val fav = if (index != null) BrowserConfig.defaultFavorites.getOrNull(index) else null
+                if (fav != null) {
+                    updatePlaybackState(
+                        PlaybackStateCompat.STATE_PLAYING,
+                        fav.title,
+                        "\${fav.subtitle} · กำลังเปิดใน ${appName}",
+                        fav.monogram,
+                        fav.accentHex
+                    )
+                    try {
+                        val launchIntent = Intent(this, MainActivity::class.java).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                            putExtra("OPEN_URL", fav.url)
+                        }
+                        startActivity(launchIntent)
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+            mediaId == "toggle_adblock" -> {
+                BrowserConfig.adBlockEnabled = !BrowserConfig.adBlockEnabled
+                notifyChildrenChanged("sun_browser_root")
+                updatePlaybackState(
+                    PlaybackStateCompat.STATE_PAUSED,
+                    "Ad-Blocker",
+                    if (BrowserConfig.adBlockEnabled) "เปิดอยู่" else "ปิด",
+                    "AD",
+                    "#10B981"
+                )
+            }
+            mediaId == "cycle_quota" -> {
+                val values = QuotaTier.entries
+                val next = values[(values.indexOf(BrowserConfig.quotaTier) + 1) % values.size]
+                BrowserConfig.quotaTier = next
+                notifyChildrenChanged("sun_browser_root")
+                updatePlaybackState(
+                    PlaybackStateCompat.STATE_PAUSED,
+                    "โหมดประหยัดโควต้า",
+                    next.label,
+                    "QT",
+                    "#38BDF8"
                 )
             }
         }
-
-        @RequiresCarApi(5)
-        override fun onClick(x: Float, y: Float) {
-            mainHandler.post {
-                val webView = carWebView ?: return@post
-                val downTime = SystemClock.uptimeMillis()
-                val downEvent = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, x, y, 0)
-                val upEvent = MotionEvent.obtain(downTime, downTime + 40L, MotionEvent.ACTION_UP, x, y, 0)
-                webView.dispatchTouchEvent(downEvent)
-                webView.dispatchTouchEvent(upEvent)
-                downEvent.recycle()
-                upEvent.recycle()
-            }
-        }
     }
 
-    init {
-        lifecycle.addObserver(this)
-        carContext.getCarService(AppManager::class.java).setSurfaceCallback(surfaceCallback)
-    }
+    private fun updatePlaybackState(
+        state: Int,
+        title: String,
+        subtitle: String,
+        monogram: String,
+        accentHex: String
+    ) {
+        val stateBuilder = PlaybackStateCompat.Builder()
+            .setActions(
+                PlaybackStateCompat.ACTION_PLAY or
+                    PlaybackStateCompat.ACTION_PAUSE or
+                    PlaybackStateCompat.ACTION_PLAY_PAUSE or
+                    PlaybackStateCompat.ACTION_STOP or
+                    PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID
+            )
+            .setState(state, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, 1.0f)
 
-    override fun onDestroy(owner: LifecycleOwner) {
-        releaseCarPresentation()
-        super.onDestroy(owner)
-    }
+        val artBitmap = createCardBitmap(title, monogram, accentHex)
 
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun createOrUpdateCarPresentation(surfaceContainer: SurfaceContainer) {
-        val surface = surfaceContainer.surface ?: return
-        val width = surfaceContainer.width.coerceAtLeast(1)
-        val height = surfaceContainer.height.coerceAtLeast(1)
-        val dpi = surfaceContainer.dpi.coerceAtLeast(160)
-
-        releaseCarPresentation()
-
-        val displayManager = carContext.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
-        val vd = displayManager.createVirtualDisplay(
-            "SunBrowserCarDisplay",
-            width,
-            height,
-            dpi,
-            surface,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
+        mediaSession.setPlaybackState(stateBuilder.build())
+        mediaSession.setMetadata(
+            MediaMetadataCompat.Builder()
+                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "${appName}")
+                .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, subtitle)
+                .putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, artBitmap)
+                .putBitmap(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON, artBitmap)
+                .build()
         )
-        virtualDisplay = vd
-
-        val webView = WebView(carContext).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setBackgroundColor(Color.parseColor("#07090F"))
-            setLayerType(View.LAYER_TYPE_HARDWARE, null)
-
-            CookieManager.getInstance().setAcceptCookie(true)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-
-            settings.javaScriptEnabled = BrowserConfig.javascriptEnabled
-            settings.domStorageEnabled = true
-            settings.databaseEnabled = true
-            settings.useWideViewPort = true
-            settings.loadWithOverviewMode = true
-            settings.javaScriptCanOpenWindowsAutomatically = true
-            settings.setSupportMultipleWindows(false)
-            settings.mediaPlaybackRequiresUserGesture = false
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            settings.cacheMode = WebSettings.LOAD_DEFAULT
-            settings.userAgentString = mobileChromeUserAgent
-            settings.loadsImagesAutomatically = !BrowserConfig.blockImages &&
-                BrowserConfig.quotaTier != QuotaTier.ULTRA_TEXT
-
-            webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(
-                    view: WebView?,
-                    request: WebResourceRequest?
-                ): Boolean {
-                    val uri = request?.url ?: return false
-                    val scheme = uri.scheme?.lowercase() ?: return false
-                    if (scheme == "http" || scheme == "https") {
-                        return false
-                    }
-                    if (scheme == "intent") {
-                        val raw = uri.toString()
-                        val marker = "S.browser_fallback_url="
-                        val idx = raw.indexOf(marker)
-                        if (idx != -1) {
-                            val encoded = raw.substring(idx + marker.length).substringBefore(";")
-                            val fallback = Uri.decode(encoded)
-                            if (fallback.startsWith("http://") || fallback.startsWith("https://")) {
-                                view?.loadUrl(fallback)
-                            }
-                        }
-                    }
-                    return true
-                }
-
-                override fun shouldInterceptRequest(
-                    view: WebView?,
-                    request: WebResourceRequest?
-                ): WebResourceResponse? {
-                    if (request == null) return null
-                    return AdBlockerEngine.interceptRequest(request)
-                }
-
-                override fun onPageFinished(view: WebView?, url: String?) {
-                    super.onPageFinished(view, url)
-                    if (!url.isNullOrBlank()) {
-                        currentUrl = url
-                    }
-                    CookieManager.getInstance().flush()
-                }
-            }
-
-            webChromeClient = WebChromeClient()
-            loadUrl(currentUrl)
-        }
-        carWebView = webView
-
-        val pres = object : Presentation(carContext, vd.display) {
-            override fun onCreate(savedInstanceState: Bundle?) {
-                super.onCreate(savedInstanceState)
-                window?.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
-                setContentView(webView)
-            }
-        }
-        presentation = pres
-        pres.show()
     }
 
-    private fun releaseCarPresentation() {
-        carWebView?.apply {
-            stopLoading()
-            onPause()
-            destroy()
+    private fun createCardBitmap(title: String, monogram: String, accentHex: String): Bitmap {
+        val size = 512
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        canvas.drawColor(Color.parseColor("#07090F"))
+
+        val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#111622")
         }
-        carWebView = null
-        presentation?.dismiss()
-        presentation = null
-        virtualDisplay?.release()
-        virtualDisplay = null
+        canvas.drawRoundRect(RectF(28f, 28f, 484f, 484f), 56f, 56f, cardPaint)
+
+        val accentColor = try {
+            Color.parseColor(accentHex)
+        } catch (_: Exception) {
+            Color.parseColor("#F59E0B")
+        }
+
+        val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = accentColor
+        }
+        canvas.drawRoundRect(RectF(156f, 110f, 356f, 310f), 48f, 48f, badgePaint)
+
+        val monoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#07090F")
+            textSize = 96f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText(monogram, 256f, 242f, monoPaint)
+
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#F1F5F9")
+            textSize = 48f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText(title, 256f, 392f, titlePaint)
+
+        return bitmap
     }
 
-    private fun loadCarUrl(url: String) {
-        currentUrl = url
-        mainHandler.post {
-            carWebView?.loadUrl(url)
-        }
-    }
-
-    override fun onGetTemplate(): Template {
-        val youtubeFav = BrowserConfig.defaultFavorites.getOrNull(0)
-        val tiktokFav = BrowserConfig.defaultFavorites.getOrNull(1)
-
-        val actionStripBuilder = ActionStrip.Builder()
-            .addAction(
-                Action.Builder()
-                    .setTitle(youtubeFav?.title ?: "YouTube")
-                    .setOnClickListener {
-                        loadCarUrl(youtubeFav?.url ?: "https://m.youtube.com")
-                    }
-                    .build()
-            )
-            .addAction(
-                Action.Builder()
-                    .setTitle(tiktokFav?.title ?: "TikTok")
-                    .setOnClickListener {
-                        loadCarUrl(tiktokFav?.url ?: "https://www.tiktok.com")
-                    }
-                    .build()
-            )
-            .addAction(
-                Action.Builder()
-                    .setIcon(
-                        CarIcon.Builder(
-                            IconCompat.createWithResource(carContext, R.drawable.ic_nav_back)
-                        ).build()
-                    )
-                    .setOnClickListener {
-                        mainHandler.post {
-                            if (carWebView?.canGoBack() == true) {
-                                carWebView?.goBack()
-                            }
-                        }
-                    }
-                    .build()
-            )
-            .addAction(
-                Action.Builder()
-                    .setIcon(
-                        CarIcon.Builder(
-                            IconCompat.createWithResource(carContext, R.drawable.ic_nav_reload)
-                        ).build()
-                    )
-                    .setOnClickListener {
-                        mainHandler.post {
-                            carWebView?.reload()
-                        }
-                    }
-                    .build()
-            )
-
-        val mapActionStrip = ActionStrip.Builder()
-            .addAction(
-                Action.Builder(Action.PAN)
-                    .setIcon(
-                        CarIcon.Builder(
-                            IconCompat.createWithResource(carContext, R.drawable.ic_pan_touch)
-                        ).build()
-                    )
-                    .build()
-            )
-            .build()
-
-        return NavigationTemplate.Builder()
-            .setActionStrip(actionStripBuilder.build())
-            .setMapActionStrip(mapActionStrip)
-            .build()
+    override fun onDestroy() {
+        mediaSession.release()
+        super.onDestroy()
     }
 }
 `,
@@ -1545,8 +1442,10 @@ class SunBrowserCarScreen(carContext: CarContext) : Screen(carContext), DefaultL
 โปรเจกต์ Android Native ของ **${appName}** พร้อมระบบ:
 - **Favorite & Quick Mode** (YouTube, TikTok และลิงก์ที่คุณตั้งค่าไว้)
 - **Ad-Blocker & 3-Tier Quota Saver** ผ่าน \`WebViewClient.shouldInterceptRequest\`
-- **Android Auto Navigation Surface + Presentation(WebView)** สำหรับฉายหน้าเว็บ YouTube และ TikTok ขึ้นหน้าจอรถยนต์ (ติดตั้งผ่าน KingInstaller หรือ \`adb install -i "com.android.vending"\`)
+- **Android Auto MediaBrowserService** แสดงไอคอน ${appName}, ปก YouTube / TikTok และปุ่มควบคุมเสียงบนหน้าจอรถ
 - **GitHub Actions** (\`.github/workflows/build-apk.yml\`) สำหรับ Build ไฟล์ \`.apk\` ออนไลน์ฟรี
+
+> **หมายเหตุสำคัญเรื่องวิดีโอบนจอรถ LC300:** ระบบ Android Auto มาตรฐานบนมือถือที่ไม่ Root จะอนุญาตให้แอปจาก Unknown sources แสดงเฉพาะหมวด Media (เสียง + ปุ่มควบคุม + หน้าปก) หากต้องการฉายหน้าจอ WebView/YouTube/TikTok แบบเต็มจอสัมผัสโดยตรงบนรถ แนะนำให้ใช้ร่วมกับกล่อง **Android AI Box** (ติดตั้ง ${appName} APK ลงในกล่องโดยตรง) หรือเผยแพร่ผ่าน Google Play Internal Testing
 
 ## วิธีสร้างไฟล์ .APK ออนไลน์ด้วย GitHub Actions
 1. สร้าง Repository ใหม่บน GitHub (Public หรือ Private ก็ได้)

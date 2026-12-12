@@ -3,15 +3,15 @@ import { Check, Copy, Smartphone, Car, Terminal, ShieldCheck } from 'lucide-reac
 
 const ADB_COMMAND = 'adb install -i "com.android.vending" -r sun-browser.apk';
 
-const MANIFEST_SNIPPET = `<uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
-<uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
+const MANIFEST_SNIPPET = `<meta-data
+    android:name="com.google.android.gms.car.application"
+    android:resource="@xml/automotive_app_desc" />
 
 <service
-    android:name=".car.SunCarAppService"
+    android:name=".car.SunMediaBrowserService"
     android:exported="true">
     <intent-filter>
-        <action android:name="androidx.car.app.CarAppService" />
-        <category android:name="androidx.car.app.category.NAVIGATION" />
+        <action android:name="android.media.browse.MediaBrowserService" />
     </intent-filter>
 </service>`;
 
@@ -47,16 +47,16 @@ export function DeveloperSetupGuide() {
     {
       num: 3,
       icon: <Terminal className="h-5 w-5 text-emerald-400" />,
-      title: 'ติดตั้งไฟล์ APK แบบระบุตัวติดตั้ง Play Store (เพื่อให้ไอคอนขึ้นใน Customize Launcher)',
+      title: 'ใช้ MediaBrowserService เพื่อให้ไอคอน Sun Browser ขึ้นบนจอรถ LC300',
       detail:
-        'Android Auto บน Android 11–15 จะซ่อนแอปที่ลงเองจากไฟล์ APK ทั่วไป แม้ติ๊ก Unknown sources แล้วก็ตาม ต้องติดตั้งผ่าน ADB ด้วย -i "com.android.vending" (หรือใช้แอป KingInstaller บนมือถือ) จากนั้น Force Stop และล้างแคช Android Auto เพื่อให้อัปเดตไอคอนในหน้าปรับแต่ง Launcher',
+        'ระบบ Android Auto บน Android 14/15 อนุญาตให้แอปจาก Unknown sources แสดงไอคอนได้เฉพาะหมวด Media (MediaBrowserServiceCompat) ส่วน CarAppService สำหรับฉายหน้าจอถูก Google บล็อกหากไม่ผ่าน Play Store เวอร์ชัน v1.0.4 จึงใช้ MediaBrowserService พร้อมภาพปก YouTube / TikTok และปุ่มควบคุมเสียงที่ชัดเจน',
     },
     {
       num: 4,
       icon: <ShieldCheck className="h-5 w-5 text-emerald-400" />,
-      title: 'ใช้ CarAppService (NAVIGATION) + SurfaceCallback + Presentation เพื่อฉาย WebView ขึ้นจอรถ',
+      title: 'ทางเลือกหากต้องการดูวิดีโอ YouTube / TikTok เต็มจอบนรถ LC300',
       detail:
-        'MediaBrowserService แสดงได้เฉพาะหน้าปกเพลงสีเทาและปุ่มเล่นเสียงเท่านั้น ตัวแอปจึงใช้ NavigationTemplate + VirtualDisplay + Presentation เพื่อส่งภาพ WebView ของ YouTube และ TikTok ขึ้นจอรถโดยตรง โดยต้องติดตั้งผ่าน KingInstaller หรือ adb install -i "com.android.vending" เพื่อให้ไอคอนแสดงใน Android Auto',
+        'บน Android Auto ปกติ (มือถือไม่ Root) Google ไม่อนุญาตให้แอปนอก Play Store วาดหน้าจอวิดีโอขึ้นจอรถ หากต้องการเปิด Sun Browser แบบจอสัมผัสเต็มรูปแบบบน LC300 แนะนำให้ใช้กล่อง Android AI Box เสียบ USB รถ (ลงไฟล์ APK นี้ในกล่องโดยตรง) หรืออัปโหลดผ่าน Google Play Internal Testing / เครื่องที่ Root + LSPosed',
     },
   ];
 
@@ -68,7 +68,7 @@ export function DeveloperSetupGuide() {
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-slate-400">
           สรุปขั้นตอนจริงสำหรับการเปิดใช้งานแอปส่วนตัวผ่าน Android Auto Developer Settings
-          เพื่อให้ Sun Browser แสดงผลบนหน้าจอรถยนต์ได้อย่างถูกต้องบน Android 14 และ Android 15
+          และข้อจำกัดจริงของ Android 14 / 15 บนหน้าจอรถยนต์ Land Cruiser 300
         </p>
       </div>
 
@@ -141,7 +141,7 @@ export function DeveloperSetupGuide() {
         <div className="rounded-2xl border border-white/10 bg-[#111622] p-5">
           <div className="mb-3 flex items-center justify-between">
             <h3 className="font-display text-sm font-semibold text-slate-100">
-              โครงสร้าง AndroidManifest สำหรับ Navigation Surface WebView
+              โครงสร้าง AndroidManifest สำหรับ MediaBrowserService
             </h3>
             <button
               type="button"
