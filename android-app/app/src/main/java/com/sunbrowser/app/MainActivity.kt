@@ -13,7 +13,9 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -40,6 +42,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var homeScroll: ScrollView
     private lateinit var favoritesContainer: LinearLayout
+    private lateinit var fullscreenContainer: FrameLayout
+    private var customView: View? = null
+    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+
+    private val mobileChromeUserAgent =
+        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+    private val desktopChromeUserAgent =
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
     private val bgObsidian = Color.parseColor("#07090F")
     private val bgSurface = Color.parseColor("#111622")
@@ -56,7 +66,9 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (homeScroll.visibility != View.VISIBLE && webView.canGoBack()) {
+                if (customView != null) {
+                    customViewCallback?.onCustomViewHidden()
+                } else if (homeScroll.visibility != View.VISIBLE && webView.canGoBack()) {
                     webView.goBack()
                 } else if (homeScroll.visibility != View.VISIBLE) {
                     showHome()
@@ -171,14 +183,54 @@ class MainActivity : AppCompatActivity() {
         webView = WebView(this).apply {
             visibility = View.GONE
             setBackgroundColor(bgObsidian)
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+
+            CookieManager.getInstance().apply {
+                setAcceptCookie(true)
+                setAcceptThirdPartyCookies(this@apply, true)
+            }
+
             settings.javaScriptEnabled = BrowserConfig.javascriptEnabled
             settings.domStorageEnabled = true
+            settings.databaseEnabled = true
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            settings.javaScriptCanOpenWindowsAutomatically = true
+            settings.setSupportMultipleWindows(false)
             settings.mediaPlaybackRequiresUserGesture = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            settings.cacheMode = WebSettings.LOAD_DEFAULT
+            settings.userAgentString = if (BrowserConfig.desktopMode) desktopChromeUserAgent else mobileChromeUserAgent
             settings.loadsImagesAutomatically = !BrowserConfig.blockImages &&
                 BrowserConfig.quotaTier != QuotaTier.ULTRA_TEXT
 
             webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): Boolean {
+                    val uri = request?.url ?: return false
+                    val scheme = uri.scheme?.lowercase() ?: return false
+                    if (scheme == "http" || scheme == "https") {
+                        return false
+                    }
+                    // Block native app deep links (intent://, snssdk1233://, tiktok://, market://)
+                    // so TikTok stays inside Sun Browser instead of failing with ERR_UNKNOWN_URL_SCHEME.
+                    if (scheme == "intent") {
+                        val raw = uri.toString()
+                        val marker = "S.browser_fallback_url="
+                        val idx = raw.indexOf(marker)
+                        if (idx != -1) {
+                            val encoded = raw.substring(idx + marker.length).substringBefore(";")
+                            val fallback = Uri.decode(encoded)
+                            if (fallback.startsWith("http://") || fallback.startsWith("https://")) {
+                                view?.loadUrl(fallback)
+                            }
+                        }
+                    }
+                    return true
+                }
+
                 override fun shouldInterceptRequest(
                     view: WebView?,
                     request: WebResourceRequest?
@@ -196,7 +248,19 @@ class MainActivity : AppCompatActivity() {
                     if (!url.isNullOrBlank()) {
                         urlInput.setText(url)
                     }
+                    CookieManager.getInstance().flush()
                     updateStatusLine()
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceError?
+                ) {
+                    super.onReceivedError(view, request, error)
+                    if (request?.isForMainFrame == true) {
+                        shieldStatusText.text = "โหลดหน้าไม่สำเร็จ: ${error?.description ?: "Network error"}"
+                    }
                 }
             }
 
@@ -204,6 +268,24 @@ class MainActivity : AppCompatActivity() {
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
                     progressBar.progress = newProgress
                     progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
+                }
+
+                override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                    if (customView != null) {
+                        callback?.onCustomViewHidden()
+                        return
+                    }
+                    customView = view
+                    customViewCallback = callback
+                    fullscreenContainer.addView(view)
+                    fullscreenContainer.visibility = View.VISIBLE
+                }
+
+                override fun onHideCustomView() {
+                    customView?.let { fullscreenContainer.removeView(it) }
+                    customView = null
+                    customViewCallback = null
+                    fullscreenContainer.visibility = View.GONE
                 }
             }
         }
@@ -279,10 +361,28 @@ class MainActivity : AppCompatActivity() {
             showHome()
         })
 
+        fullscreenContainer = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            visibility = View.GONE
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        val outerFrame = FrameLayout(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+
         root.addView(topBar)
         root.addView(contentFrame)
         root.addView(bottomBar)
-        setContentView(root)
+        outerFrame.addView(root)
+        outerFrame.addView(fullscreenContainer)
+        setContentView(outerFrame)
 
         renderHomeFavorites()
         updateStatusLine()
@@ -395,13 +495,15 @@ class MainActivity : AppCompatActivity() {
     private fun applyWebSettings() {
         val ws = webView.settings
         ws.javaScriptEnabled = BrowserConfig.javascriptEnabled
+        ws.domStorageEnabled = true
+        ws.databaseEnabled = true
         val hideImages = BrowserConfig.blockImages || BrowserConfig.quotaTier == QuotaTier.ULTRA_TEXT
         ws.loadsImagesAutomatically = !hideImages
         ws.blockNetworkImage = hideImages
         ws.userAgentString = if (BrowserConfig.desktopMode) {
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            desktopChromeUserAgent
         } else {
-            null
+            mobileChromeUserAgent
         }
         updateStatusLine()
     }

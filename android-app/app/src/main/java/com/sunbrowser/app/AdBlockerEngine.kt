@@ -25,10 +25,18 @@ object AdBlockerEngine {
         "facebook.net",
         "connect.facebook.net",
         "ads.tiktok.com",
-        "analytics.tiktok.com",
         "scorecardresearch.com",
         "pubmatic.com",
         "rubiconproject.com"
+    )
+
+    private val tiktokCoreDomains = setOf(
+        "tiktok.com",
+        "tiktokv.com",
+        "tiktokcdn.com",
+        "ttwstatic.com",
+        "byteoversea.com",
+        "ibytedtos.com"
     )
 
     private val heavyImageExtensions = setOf(
@@ -62,7 +70,8 @@ object AdBlockerEngine {
             return emptyResponse()
         }
 
-        if (tier == QuotaTier.BALANCED && (host.contains("telemetry") || host.contains("metrics"))) {
+        val isTikTokCore = tiktokCoreDomains.any { domain -> host == domain || host.endsWith(".$domain") }
+        if (!isTikTokCore && tier == QuotaTier.BALANCED && (host.contains("telemetry") || host.contains("metrics"))) {
             BrowserConfig.savedRequestsCount++
             return emptyResponse()
         }
@@ -79,6 +88,13 @@ object AdBlockerEngine {
     }
 
     private fun emptyResponse(): WebResourceResponse {
-        return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+        return WebResourceResponse(
+            "text/plain",
+            "utf-8",
+            200,
+            "OK",
+            mapOf("Access-Control-Allow-Origin" to "*"),
+            ByteArrayInputStream(ByteArray(0))
+        )
     }
 }
