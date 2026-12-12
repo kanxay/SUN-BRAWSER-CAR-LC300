@@ -22,8 +22,8 @@
             android:resource="@xml/automotive_app_desc" />
 
         <meta-data
-            android:name="androidx.car.app.minCarAppApiLevel"
-            android:value="1" />
+            android:name="com.google.android.gms.car.notification.SmallIcon"
+            android:resource="@drawable/ic_sun_launcher" />
 
         <activity
             android:name=".MainActivity"
@@ -44,11 +44,10 @@
         </activity>
 
         <service
-            android:name=".car.SunCarAppService"
+            android:name=".car.SunMediaBrowserService"
             android:exported="true">
             <intent-filter>
-                <action android:name="androidx.car.app.CarAppService" />
-                <category android:name="androidx.car.app.category.IOT" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
     </application>

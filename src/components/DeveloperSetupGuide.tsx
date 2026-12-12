@@ -4,16 +4,15 @@ import { Check, Copy, Smartphone, Car, Terminal, ShieldCheck } from 'lucide-reac
 const ADB_COMMAND = 'adb install -i "com.android.vending" -r sun-browser.apk';
 
 const MANIFEST_SNIPPET = `<service
-    android:name=".car.SunCarAppService"
+    android:name=".car.SunMediaBrowserService"
     android:exported="true">
     <intent-filter>
-        <action android:name="androidx.car.app.CarAppService" />
-        <category android:name="androidx.car.app.category.IOT" />
+        <action android:name="android.media.browse.MediaBrowserService" />
     </intent-filter>
 </service>
 <meta-data
-    android:name="androidx.car.app.minCarAppApiLevel"
-    android:value="1" />`;
+    android:name="com.google.android.gms.car.application"
+    android:resource="@xml/automotive_app_desc" />`;
 
 export function DeveloperSetupGuide() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -47,16 +46,16 @@ export function DeveloperSetupGuide() {
     {
       num: 3,
       icon: <Terminal className="h-5 w-5 text-emerald-400" />,
-      title: 'ติดตั้งไฟล์ APK แบบระบุตัวติดตั้ง Play Store (สำหรับใช้งานส่วนตัว)',
+      title: 'ติดตั้งไฟล์ APK แบบระบุตัวติดตั้ง Play Store (เพื่อให้ไอคอนขึ้นใน Customize Launcher)',
       detail:
-        'Android Auto จะตรวจสอบที่มาของไฟล์ APK ที่ลงเอง การติดตั้งผ่านคำสั่ง ADB พร้อมแฟล็ก -i "com.android.vending" จะช่วยให้ระบบมองเห็น CarAppService ของ Sun Browser บนหน้าจอรถได้อย่างถูกต้อง',
+        'Android Auto บน Android 11–15 จะซ่อนแอปที่ลงเองจากไฟล์ APK ทั่วไป แม้ติ๊ก Unknown sources แล้วก็ตาม ต้องติดตั้งผ่าน ADB ด้วย -i "com.android.vending" (หรือใช้แอป KingInstaller บนมือถือ) จากนั้น Force Stop และล้างแคช Android Auto เพื่อให้อัปเดตไอคอนในหน้าปรับแต่ง Launcher',
     },
     {
       num: 4,
       icon: <ShieldCheck className="h-5 w-5 text-emerald-400" />,
-      title: 'การฉายหน้าจอ WebView และการเล่น YouTube บน Android Auto สำหรับนักพัฒนา',
+      title: 'ใช้ MediaBrowserService (<uses name="media" />) แทน CarAppService เพื่อผ่านการตรวจของ Unknown Sources',
       detail:
-        'สำหรับโหมดนักพัฒนาส่วนตัว ตัวแอปสามารถใช้ Surface / VirtualDisplay ร่วมกับ Presentation API ใน CarAppService เพื่อเรนเดอร์ Android WebView (รวมถึงเล่น YouTube และเว็บสตรีมมิ่ง) ขึ้นบนหน้าจอรถได้โดยตรงโดยไม่ถูกจำกัดเฉพาะ Template พื้นฐาน',
+        'นโยบายของ Google Android Auto กำหนดว่าสวิตช์ Unknown Sources จะปลดล็อกเฉพาะแอปกลุ่ม MediaBrowserService เท่านั้น (ไม่รวม CarAppService/Template) ตัวแอปจึงใช้ SunMediaBrowserService เพื่อให้ไอคอน Sun Browser แสดงขึ้นในปรับแต่ง Launcher และหน้าจอรถได้จริง',
     },
   ];
 
@@ -141,7 +140,7 @@ export function DeveloperSetupGuide() {
         <div className="rounded-2xl border border-white/10 bg-[#111622] p-5">
           <div className="mb-3 flex items-center justify-between">
             <h3 className="font-display text-sm font-semibold text-slate-100">
-              โครงสร้าง AndroidManifest สำหรับ CarAppService
+              โครงสร้าง AndroidManifest สำหรับ MediaBrowserService
             </h3>
             <button
               type="button"
@@ -184,7 +183,7 @@ export function DeveloperSetupGuide() {
               01. สร้างชุดโค้ด Kotlin + WebView
             </div>
             <p className="text-xs leading-relaxed text-slate-400">
-              สร้างไฟล์โปรเจกต์ Android (MainActivity, AdBlockerInterceptor ผ่าน shouldInterceptRequest, QuotaSaver และ CarAppService) พร้อมไฟล์ build.gradle.kts
+              สร้างไฟล์โปรเจกต์ Android (MainActivity, AdBlockerEngine ผ่าน shouldInterceptRequest, QuotaSaver และ SunMediaBrowserService) พร้อมไฟล์ build.gradle.kts
             </p>
           </div>
           <div className="rounded-xl border border-white/10 bg-[#07090F] p-4 space-y-1.5">

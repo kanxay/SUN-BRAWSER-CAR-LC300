@@ -159,7 +159,7 @@ android.nonTransitiveRClass=true
     {
       path: 'app/build.gradle.kts',
       language: 'gradle',
-      summary: 'Dependencies สำหรับ Android WebView, Material UI และ Android Auto CarAppService',
+      summary: 'Dependencies สำหรับ Android WebView, Material UI และ Android Auto MediaBrowserService',
       content: `plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -173,8 +173,8 @@ android {
         applicationId = "${packageName}"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
     }
 
     buildTypes {
@@ -202,8 +202,7 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.activity:activity-ktx:1.9.3")
-    implementation("androidx.car.app:app:1.7.0")
-    implementation("androidx.car.app:app-projected:1.7.0")
+    implementation("androidx.media:media:1.7.0")
 }
 `,
     },
@@ -217,7 +216,7 @@ dependencies {
     {
       path: 'app/src/main/AndroidManifest.xml',
       language: 'xml',
-      summary: 'ประกาศสิทธิ์ Internet และลงทะเบียน SunCarAppService สำหรับ Android Auto',
+      summary: 'ประกาศสิทธิ์ Internet และลงทะเบียน SunMediaBrowserService สำหรับ Android Auto',
       content: `<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -242,8 +241,8 @@ dependencies {
             android:resource="@xml/automotive_app_desc" />
 
         <meta-data
-            android:name="androidx.car.app.minCarAppApiLevel"
-            android:value="1" />
+            android:name="com.google.android.gms.car.notification.SmallIcon"
+            android:resource="@drawable/ic_sun_launcher" />
 
         <activity
             android:name=".MainActivity"
@@ -264,11 +263,10 @@ dependencies {
         </activity>
 
         <service
-            android:name=".car.SunCarAppService"
+            android:name=".car.SunMediaBrowserService"
             android:exported="true">
             <intent-filter>
-                <action android:name="androidx.car.app.CarAppService" />
-                <category android:name="androidx.car.app.category.IOT" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
     </application>
@@ -279,10 +277,10 @@ dependencies {
     {
       path: 'app/src/main/res/xml/automotive_app_desc.xml',
       language: 'xml',
-      summary: 'ไฟล์กำหนดคุณสมบัติให้ระบบ Android Auto มองเห็น Sun Browser',
+      summary: 'ไฟล์กำหนดคุณสมบัติ Media ให้ Android Auto มองเห็น Sun Browser ในโหมด Unknown Sources',
       content: `<?xml version="1.0" encoding="utf-8"?>
 <automotiveApp>
-    <uses name="template" />
+    <uses name="media" />
 </automotiveApp>
 `,
     },
@@ -1162,91 +1160,195 @@ class MainActivity : AppCompatActivity() {
 `,
     },
     {
-      path: `app/src/main/java/${packagePath}/car/SunCarAppService.kt`,
+      path: `app/src/main/java/${packagePath}/car/SunMediaBrowserService.kt`,
       language: 'kotlin',
-      summary: 'Android Auto CarAppService แสดง Favorites (YouTube, TikTok) และปุ่มควบคุม Quick บนจอรถยนต์',
+      summary: 'Android Auto MediaBrowserService แสดง Favorites (YouTube, TikTok) และปุ่มควบคุม Quick บนจอรถยนต์',
       content: `package ${packageName}.car
 
 import android.content.Intent
-import androidx.car.app.CarAppService
-import androidx.car.app.CarContext
-import androidx.car.app.Screen
-import androidx.car.app.Session
-import androidx.car.app.model.Action
-import androidx.car.app.model.ItemList
-import androidx.car.app.model.ListTemplate
-import androidx.car.app.model.Row
-import androidx.car.app.model.Template
-import androidx.car.app.validation.HostValidator
+import android.os.Bundle
+import android.support.v4.media.MediaBrowserCompat
+import android.support.v4.media.MediaDescriptionCompat
+import android.support.v4.media.MediaMetadataCompat
+import android.support.v4.media.session.MediaSessionCompat
+import android.support.v4.media.session.PlaybackStateCompat
+import androidx.media.MediaBrowserServiceCompat
 import ${packageName}.BrowserConfig
 import ${packageName}.MainActivity
 import ${packageName}.QuotaTier
 
-class SunCarAppService : CarAppService() {
+class SunMediaBrowserService : MediaBrowserServiceCompat() {
 
-    override fun createHostValidator(): HostValidator {
-        return HostValidator.ALLOW_ALL_HOSTS_VALIDATOR
-    }
+    private lateinit var mediaSession: MediaSessionCompat
 
-    override fun onCreateSession(): Session {
-        return object : Session() {
-            override fun onCreateScreen(intent: Intent): Screen {
-                return SunCarHomeScreen(carContext)
-            }
+    override fun onCreate() {
+        super.onCreate()
+
+        mediaSession = MediaSessionCompat(this, "SunBrowserCarMediaSession").apply {
+            setCallback(object : MediaSessionCompat.Callback() {
+                override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) {
+                    handleSelection(mediaId)
+                }
+
+                override fun onPlay() {
+                    updatePlaybackState(
+                        PlaybackStateCompat.STATE_PLAYING,
+                        "${appName}",
+                        "พร้อมเปิด YouTube / TikTok"
+                    )
+                }
+
+                override fun onPause() {
+                    updatePlaybackState(
+                        PlaybackStateCompat.STATE_PAUSED,
+                        "${appName}",
+                        "หยุดชั่วคราว"
+                    )
+                }
+
+                override fun onStop() {
+                    updatePlaybackState(
+                        PlaybackStateCompat.STATE_STOPPED,
+                        "${appName}",
+                        "พร้อมใช้งาน"
+                    )
+                }
+            })
+            isActive = true
         }
+
+        sessionToken = mediaSession.sessionToken
+        updatePlaybackState(
+            PlaybackStateCompat.STATE_PAUSED,
+            "${appName}",
+            "เลือก YouTube หรือ TikTok"
+        )
     }
-}
 
-class SunCarHomeScreen(carContext: CarContext) : Screen(carContext) {
+    override fun onGetRoot(
+        clientPackageName: String,
+        clientUid: Int,
+        rootHints: Bundle?
+    ): BrowserRoot {
+        return BrowserRoot("sun_browser_root", null)
+    }
 
-    override fun onGetTemplate(): Template {
-        val listBuilder = ItemList.Builder()
+    override fun onLoadChildren(
+        parentId: String,
+        result: Result<MutableList<MediaBrowserCompat.MediaItem>>
+    ) {
+        val items = mutableListOf<MediaBrowserCompat.MediaItem>()
 
-        for (fav in BrowserConfig.defaultFavorites.filter { it.pinnedToCar }) {
-            listBuilder.addItem(
-                Row.Builder()
-                    .setTitle(fav.title)
-                    .addText("\${fav.subtitle} · \${fav.url}")
-                    .setOnClickListener {
-                        val launchIntent = Intent(carContext, MainActivity::class.java).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            putExtra("OPEN_URL", fav.url)
-                        }
-                        carContext.startActivity(launchIntent)
-                    }
-                    .build()
+        for ((index, fav) in BrowserConfig.defaultFavorites.withIndex()) {
+            val desc = MediaDescriptionCompat.Builder()
+                .setMediaId("fav_\$index")
+                .setTitle(fav.title)
+                .setSubtitle("\${fav.subtitle} · \${fav.url}")
+                .build()
+
+            items.add(
+                MediaBrowserCompat.MediaItem(
+                    desc,
+                    MediaBrowserCompat.MediaItem.FLAG_PLAYABLE
+                )
             )
         }
 
-        listBuilder.addItem(
-            Row.Builder()
-                .setTitle("Ad-Blocker: " + if (BrowserConfig.adBlockEnabled) "เปิดอยู่" else "ปิด")
-                .addText("แตะเพื่อสลับสถานะบล็อกโฆษณา")
-                .setOnClickListener {
-                    BrowserConfig.adBlockEnabled = !BrowserConfig.adBlockEnabled
-                    invalidate()
-                }
-                .build()
-        )
-
-        listBuilder.addItem(
-            Row.Builder()
-                .setTitle("โหมดประหยัดโควต้า: " + BrowserConfig.quotaTier.label)
-                .addText("แตะเพื่อสลับ ปกติ / สมดุล / ข้อความล้วน")
-                .setOnClickListener {
-                    val values = QuotaTier.entries
-                    val next = values[(values.indexOf(BrowserConfig.quotaTier) + 1) % values.size]
-                    BrowserConfig.quotaTier = next
-                    invalidate()
-                }
-                .build()
-        )
-
-        return ListTemplate.Builder()
-            .setTitle("${appName}")
-            .setHeaderAction(Action.APP_ICON)
-            .setSingleList(listBuilder.build())
+        val adDesc = MediaDescriptionCompat.Builder()
+            .setMediaId("toggle_adblock")
+            .setTitle("Ad-Blocker: " + if (BrowserConfig.adBlockEnabled) "เปิดอยู่" else "ปิด")
+            .setSubtitle("แตะเพื่อสลับการบล็อกโฆษณา")
             .build()
+
+        items.add(
+            MediaBrowserCompat.MediaItem(
+                adDesc,
+                MediaBrowserCompat.MediaItem.FLAG_PLAYABLE
+            )
+        )
+
+        val quotaDesc = MediaDescriptionCompat.Builder()
+            .setMediaId("cycle_quota")
+            .setTitle("ประหยัดโควต้า: " + BrowserConfig.quotaTier.label)
+            .setSubtitle("แตะเพื่อสลับ ปกติ / สมดุล / ข้อความล้วน")
+            .build()
+
+        items.add(
+            MediaBrowserCompat.MediaItem(
+                quotaDesc,
+                MediaBrowserCompat.MediaItem.FLAG_PLAYABLE
+            )
+        )
+
+        result.sendResult(items)
+    }
+
+    private fun handleSelection(mediaId: String?) {
+        if (mediaId == null) return
+
+        when {
+            mediaId.startsWith("fav_") -> {
+                val index = mediaId.removePrefix("fav_").toIntOrNull()
+                val fav = if (index != null) BrowserConfig.defaultFavorites.getOrNull(index) else null
+                if (fav != null) {
+                    updatePlaybackState(PlaybackStateCompat.STATE_PLAYING, fav.title, fav.subtitle)
+                    try {
+                        val launchIntent = Intent(this, MainActivity::class.java).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                            putExtra("OPEN_URL", fav.url)
+                        }
+                        startActivity(launchIntent)
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+            mediaId == "toggle_adblock" -> {
+                BrowserConfig.adBlockEnabled = !BrowserConfig.adBlockEnabled
+                notifyChildrenChanged("sun_browser_root")
+                updatePlaybackState(
+                    PlaybackStateCompat.STATE_PAUSED,
+                    "Ad-Blocker",
+                    if (BrowserConfig.adBlockEnabled) "เปิดอยู่" else "ปิด"
+                )
+            }
+            mediaId == "cycle_quota" -> {
+                val values = QuotaTier.entries
+                val next = values[(values.indexOf(BrowserConfig.quotaTier) + 1) % values.size]
+                BrowserConfig.quotaTier = next
+                notifyChildrenChanged("sun_browser_root")
+                updatePlaybackState(
+                    PlaybackStateCompat.STATE_PAUSED,
+                    "โหมดประหยัดโควต้า",
+                    next.label
+                )
+            }
+        }
+    }
+
+    private fun updatePlaybackState(state: Int, title: String, subtitle: String) {
+        val stateBuilder = PlaybackStateCompat.Builder()
+            .setActions(
+                PlaybackStateCompat.ACTION_PLAY or
+                    PlaybackStateCompat.ACTION_PAUSE or
+                    PlaybackStateCompat.ACTION_PLAY_PAUSE or
+                    PlaybackStateCompat.ACTION_STOP or
+                    PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID
+            )
+            .setState(state, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, 1.0f)
+
+        mediaSession.setPlaybackState(stateBuilder.build())
+        mediaSession.setMetadata(
+            MediaMetadataCompat.Builder()
+                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "${appName}")
+                .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, subtitle)
+                .build()
+        )
+    }
+
+    override fun onDestroy() {
+        mediaSession.release()
+        super.onDestroy()
     }
 }
 `,
@@ -1260,7 +1362,7 @@ class SunCarHomeScreen(carContext: CarContext) : Screen(carContext) {
 โปรเจกต์ Android Native ของ **${appName}** พร้อมระบบ:
 - **Favorite & Quick Mode** (YouTube, TikTok และลิงก์ที่คุณตั้งค่าไว้)
 - **Ad-Blocker & 3-Tier Quota Saver** ผ่าน \`WebViewClient.shouldInterceptRequest\`
-- **Android Auto CarAppService** สำหรับแสดงผลบนหน้าจอรถยนต์ในโหมด Developer Settings
+- **Android Auto MediaBrowserService** สำหรับแสดงไอคอนในปรับแต่ง Launcher ของ Android Auto ภายใต้โหมด Developer Settings (Unknown Sources)
 - **GitHub Actions** (\`.github/workflows/build-apk.yml\`) สำหรับ Build ไฟล์ \`.apk\` ออนไลน์ฟรี
 
 ## วิธีสร้างไฟล์ .APK ออนไลน์ด้วย GitHub Actions
